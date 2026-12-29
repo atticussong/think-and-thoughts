@@ -34,6 +34,7 @@ $$\hat{W} = \arg\max_{W} \underbrace{P\big(\tilde{\mathbf{h}}(\Delta \mathbf{Z}_
 ```text
 .
 ├── docs/
+│   ├── conversation_and_thinking_history.md # 项目全局上下文概括与从v0.1超声到v0.2贴肤阻抗的完整思考演进档案
 │   ├── hardware_bom_and_wiring.md       # IEC 60601-1安全检查表、<¥195两阶段BOM、四线开关时序与嘉立创FPC几何
 │   ├── algorithm_and_ablation_spec.md   # 正交锁相I/Q解调、IMU吞咽门控、5-Shot残差抗移位与四大消融实验规范
 │   └── frontier_papers_reading_list.md  # 2025-2026 UIST/CHI 无声语音与Agent协同8篇必读顶会精读清单

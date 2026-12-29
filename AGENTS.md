@@ -23,3 +23,9 @@ For **every** addition, deletion, or modification made to any source file, firmw
   3. Mains isolation via `3.7 V` LiPo battery (Wi-Fi UDP) or an `ADuM3160` USB isolator whenever tethered to a PC;
   4. Mandatory `4.7 kΩ – 510 Ω – 4.7 kΩ` RC phantom `0.0 mV DC` verification before any skin attachment.
 - **Windows-first host workflow**: The user develops on **Windows**. Provide PowerShell commands (`.\.venv\Scripts\Activate.ps1`, `COMx` serial ports) in user-facing instructions.
+
+## 4. Conversation History & Thinking-Path Archiving (大项目对话历史与思考路径持续归档铁律)
+- For multi-session or large projects, maintain a persistent archive in `docs/conversation_and_thinking_history.md` capturing:
+  1. **High-level context snapshot** (current goal, active architecture, and open cross-module sync points);
+  2. **The user's complete chronological thinking path** (questions asked, doubts raised, rejected hypotheses with first-principles physical/mathematical reasons, and final design decisions).
+- Incrementally update this archive at major architectural pivots, hardware/experiment milestones, or whenever the user requests a project summary so no reasoning history is lost across context compactions or new sessions.
