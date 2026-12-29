@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "echointent"
-version = "0.1.0"
-description = "Context-Conditioned Active Ultrasonic Silent Speech Interface for Post-GUI Agentic Interaction"
+version = "0.2.0"
+description = "Shift-Resilient Submental Tetrapolar Bio-Impedance Silent Speech & Context-Gated Post-GUI Agent Interface"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -14,8 +14,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+hardware = [
+    "pyserial>=3.5",
+]
 live = [
     "sounddevice>=0.4.6",
+    "pyserial>=3.5",
 ]
 dev = [
     "pytest>=7.4",

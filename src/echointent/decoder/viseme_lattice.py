@@ -1,4 +1,4 @@
-"""10-class articulatory viseme lattice compiler and anti-hallucination context-conditioned decoder."""
+"""10-class submental-oral articulatory lattice compiler, frozen prototype encoder, and anti-hallucination context-conditioned decoder."""
 
 from __future__ import annotations
 
@@ -11,18 +11,18 @@ from echointent.context.snapshot import WorkspaceContext
 
 
 class VisemeCluster(IntEnum):
-    """10 physically distinguishable mouth/jaw kinematic clusters under ultrasonic FMCW."""
+    """10 articulatory clusters directly resolvable via submental 4-wire suprahyoid/tongue-root impedance."""
 
-    SIL = 0           # Closed rest / inter-word pause / CTC blank
-    BILABIAL = 1      # b, p, m (complete lip closure & release)
-    LABIODENTAL = 2   # f, v (upper teeth on lower lip)
-    ALVEOLAR = 3      # d, t, n, l (tongue tip to alveolar ridge, small jaw opening)
-    SIBILANT = 4      # z, c, s, zh, ch, sh, r (narrow dental gap)
-    PALATAL = 5       # j, q, x, y (raised tongue blade, spread corners)
-    VELAR = 6         # g, k, h (posterior constriction, neutral medium aperture)
-    OPEN_VOWEL = 7    # a, ai, ao, an, ang (large jaw drop)
-    SPREAD_VOWEL = 8  # i, e, ei, en, eng, ie, in, ing (spread lip corners)
-    ROUND_VOWEL = 9   # u, o, ou, uo, un, ong, v/ü, w (protruded rounded lips)
+    SIL = 0           # Closed rest / inter-word pause / swallow-gated blank
+    BILABIAL = 1      # b, p, m (isometric mentalis & lower orbicularis tension)
+    LABIODENTAL = 2   # f, v (asymmetric lower-lip retraction against upper incisors)
+    ALVEOLAR = 3      # d, t, n, l (anterior genioglossus tongue-tip lift to alveolar ridge)
+    SIBILANT = 4      # z, c, s, zh, ch, sh, r (anterior mylohyoid floor bracing)
+    PALATAL = 5       # j, q, x, y (tongue-blade arch toward hard palate)
+    VELAR = 6         # g, k, h (hyoglossus/styloglossus posterior tongue-dorsum retraction)
+    OPEN_VOWEL = 7    # a, ai, ao, an, ang (anterior digastric tension / low tongue posture)
+    SPREAD_VOWEL = 8  # i, e, ei, en, eng, ie, in, ing (high-front tongue posture)
+    ROUND_VOWEL = 9   # u, o, ou, uo, un, ong, v/ü, w (high-back tongue retraction + mentalis)
 
 
 _DIGIT_TO_PINYIN = {
@@ -316,3 +316,67 @@ class ContextConditionedLatticeDecoder:
 
         results.sort(key=lambda r: r.total_score, reverse=True)
         return results
+
+
+class SubmentalPrototypeEncoder:
+    """Frozen canonical articulatory prototype encoder mapping [T, 2*C] Bio-Z features -> [T, 10] lattice.
+
+    Weights remain completely frozen across days/sessions; cross-session electrode shift is
+    handled upstream by `SpatialShiftAdapter` so no daily classifier retraining is needed.
+    """
+
+    def __init__(self, prototypes: np.ndarray, temperature: float = 1.25) -> None:
+        protos = np.asarray(prototypes, dtype=np.float64)
+        if protos.ndim != 2 or protos.shape[0] != len(VisemeCluster):
+            raise ValueError(
+                f"prototypes must have shape [{len(VisemeCluster)}, D], got {protos.shape}."
+            )
+        self.prototypes = protos
+        self.temperature = temperature
+
+    @classmethod
+    def from_canonical_centroids(
+        cls, centroids_complex: dict[VisemeCluster, np.ndarray], temperature: float = 1.25
+    ) -> SubmentalPrototypeEncoder:
+        """Build frozen encoder directly from canonical [dR, dX] cluster centroids."""
+        sample_vec = next(iter(centroids_complex.values()))
+        num_ch = int(np.asarray(sample_vec).shape[0])
+        mat = np.zeros((len(VisemeCluster), 2 * num_ch), dtype=np.float64)
+        for cluster in VisemeCluster:
+            if cluster in centroids_complex:
+                dz = np.asarray(centroids_complex[cluster], dtype=np.complex128)
+                mat[int(cluster)] = np.concatenate([dz.real, dz.imag])
+        return cls(prototypes=mat, temperature=temperature)
+
+    @classmethod
+    def fit_labelled_frames(
+        cls,
+        features: np.ndarray,
+        labels: np.ndarray,
+        temperature: float = 1.25,
+    ) -> SubmentalPrototypeEncoder:
+        """Estimate canonical prototypes from Day-0 labelled submental feature frames."""
+        x = np.asarray(features, dtype=np.float64)
+        y = np.asarray(labels, dtype=np.int64)
+        mat = np.zeros((len(VisemeCluster), x.shape[1]), dtype=np.float64)
+        for cluster in VisemeCluster:
+            mask = y == int(cluster)
+            if np.any(mask):
+                mat[int(cluster)] = np.mean(x[mask], axis=0)
+        return cls(prototypes=mat, temperature=temperature)
+
+    def predict_lattice(self, features: np.ndarray) -> np.ndarray:
+        """Convert [T, D] submental feature sequence into calibrated posterior lattice [T, 10]."""
+        x = np.asarray(features, dtype=np.float64)
+        if x.ndim != 2 or x.shape[1] != self.prototypes.shape[1]:
+            raise ValueError(
+                f"Expected features [T, {self.prototypes.shape[1]}], got {x.shape}."
+            )
+        # Squared Euclidean distance to frozen articulatory prototypes
+        diff = x[:, None, :] - self.prototypes[None, :, :]
+        sq_dist = np.sum(diff * diff, axis=-1)
+        logits = -sq_dist / max(2.0 * (self.temperature**2), 1e-8)
+        logits = logits - np.max(logits, axis=1, keepdims=True)
+        exp_l = np.exp(logits)
+        return exp_l / np.sum(exp_l, axis=1, keepdims=True)
+

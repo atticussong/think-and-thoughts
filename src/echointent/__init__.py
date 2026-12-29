@@ -1,3 +1,3 @@
-"""EchoIntent: Context-Conditioned Active Ultrasonic Silent Speech Interface."""
+"""EchoIntent: Shift-Resilient Submental Bio-Impedance Silent Speech & Context-Gated Agent Interface."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
